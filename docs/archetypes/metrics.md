@@ -88,18 +88,19 @@ concatenates across frames without special handling, and it densifies on demand.
 
 ## Where each metric writes
 
-| System                          | Entity                                                             | Shape             |
-| :------------------------------ | :----------------------------------------------------------------- | :---------------- |
-| `AveragePrecisionSystem`        | `/metrics/ap`                                                      | `MetricValues`    |
-| `AveragePrecisionHeadingSystem` | `/metrics/aph`                                                     | `MetricValues`    |
-| `MeanAveragePrecisionSystem`    | as given                                                           | `MetricValues`    |
-| `ClearSystem`                   | `/metrics/clear/mota`, `/motp`, `/id_switch`                       | `MetricValues`    |
-| `PathDisplacementSystem`        | `/metrics/path_displacement/ade{k}`, `/fde{k}`, `/miss_rate{k}`    | `MetricValues`    |
-| `CornerErrorSystem`             | `/metrics/corner_error/mean`, `/max`, `/p95`                       | `MetricValues`    |
-| `HeadingFlipRateSystem`         | `/metrics/heading_flip_rate`                                       | `MetricValues`    |
-| `FpValidationSystem`            | `/metrics/fp_validation`                                           | `MetricValues`    |
-| `ClassificationSystem`          | `/metrics/classification/accuracy`, `/precision`, `/recall`, `/f1` | `MetricValues`    |
-| `ConfusionMatrixSystem`         | `/metrics/confusion_matrix`                                        | `ConfusionMatrix` |
+| System                          | Entity                                                                                                                                          | Shape             |
+| :------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------- | :---------------- |
+| `AveragePrecisionSystem`        | `/metrics/ap`                                                                                                                                   | `MetricValues`    |
+| `AveragePrecisionHeadingSystem` | `/metrics/aph`                                                                                                                                  | `MetricValues`    |
+| `MeanAveragePrecisionSystem`    | as given                                                                                                                                        | `MetricValues`    |
+| `ClearSystem`                   | `/metrics/clear/mota`, `/motp`, `/id_switch`                                                                                                    | `MetricValues`    |
+| `MarginalPredictionSystem`      | `/metrics/prediction/marginal/ade{k}`, `/fde{k}`, `/miss_rate{k}`                                                                               | `MetricValues`    |
+| `JointPredictionSystem`         | `/metrics/prediction/joint/min_ade{k}`, `/min_fde{k}`, `/miss_rate{k}`, `/actor_miss_rate{k}`, `/collision_rate{k}`, `/actor_collision_rate{k}` | `MetricValues`    |
+| `CornerErrorSystem`             | `/metrics/corner_error/mean`, `/max`, `/p95`                                                                                                    | `MetricValues`    |
+| `HeadingFlipRateSystem`         | `/metrics/heading_flip_rate`                                                                                                                    | `MetricValues`    |
+| `FpValidationSystem`            | `/metrics/fp_validation`                                                                                                                        | `MetricValues`    |
+| `ClassificationSystem`          | `/metrics/classification/accuracy`, `/precision`, `/recall`, `/f1`                                                                              | `MetricValues`    |
+| `ConfusionMatrixSystem`         | `/metrics/confusion_matrix`                                                                                                                     | `ConfusionMatrix` |
 
 ## Where to go next
 

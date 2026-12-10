@@ -9,9 +9,10 @@ waypoints**. The current pose is matched as usual, and the metric then compares 
 predicted futures against the ground-truth future.
 
 ```text
-/ground_truth/objects ─┐
-                       ├──▶ matcher (on the current pose) ──▶ PathDisplacementSystem
-/estimation/objects  ──┘                                       └─▶ ADE / FDE / miss rate
+/ground_truth/objects ─┐                                    ┌──▶ MarginalPredictionSystem
+                       ├──▶ matcher (on the current pose) ──┤     └─▶ ADE / FDE / miss rate
+/estimation/objects  ──┘                                    └──▶ JointPredictionSystem
+                                                                  └─▶ joint minADE / minFDE / miss and collision rates
 ```
 
 ## Inputs
@@ -85,7 +86,7 @@ Predictions3D
 | `timestep_valid` | `(N, M, T)` | which timesteps of which mode carry real data |
 | `time_offset`    | `(N, T)`    | nanoseconds from now, strictly increasing     |
 
-`time_offset` is optional for the archetype but **required by `PathDisplacementSystem`** on both
+`time_offset` is optional for the archetype but **required by `MarginalPredictionSystem`** on both
 sides: the metric compares trajectories in time, and without a time axis there is nothing to compare
 them at. Both importers write it. Absent masks mean every mode and timestep is real.
 
@@ -132,9 +133,9 @@ Only pairs that are true positives **and** agree on class are scored by the metr
 ## Metrics
 
 ```python
-from t4perceval.system import PathDisplacementSystem
+from t4perceval.system import MarginalPredictionSystem
 
-displacement = PathDisplacementSystem.on(
+displacement = MarginalPredictionSystem.on(
     matcher.target,
     "/estimation/objects",
     "/ground_truth/objects",
@@ -146,7 +147,7 @@ displacement = PathDisplacementSystem.on(
 ```
 
 Each value of `top_k` writes its own `ade{k}`, `fde{k}` and `miss_rate{k}` under
-`/metrics/path_displacement`. The trajectories are interpolated once, at the largest k, and every
+`/metrics/prediction/marginal`. The trajectories are interpolated once, at the largest k, and every
 smaller k scores the first k of those modes -- so several values in one system cost about as much as
 one.
 
@@ -170,6 +171,75 @@ nuScenes and Waymo define them -- and are written as `min_ade{k}` / `min_fde{k}`
 mistaken for the mean. `miss_rate{k}` keeps its name and is then counted on the minADE mode. To score only the
 most confident mode, use `top_k=1`.
 
+## Joint prediction
+
+`MarginalPredictionSystem` is **marginal**: it scores each agent's modes on their own, so the best
+mode of one car and the best mode of another can be different worlds -- one where the first yields
+and one where the second does. A **joint** predictor forecasts the whole scene at once, and
+`JointPredictionSystem` scores it as such: mode `m` of every agent of a frame is one future, right
+only if it is right for all of them.
+
+```python
+from t4perceval.system import JointPredictionSystem
+
+joint = JointPredictionSystem.on(
+    matcher.target,
+    "/estimation/objects",
+    "/ground_truth/objects",
+    top_k=(1, 6),
+    miss_tolerance=2.0,
+    collision_threshold=1.0,
+)
+[t.name for t in joint.targets]
+# ['min_ade1', 'min_ade6', 'min_fde1', 'min_fde6',
+#  'miss_rate1', 'miss_rate6', 'actor_miss_rate1', 'actor_miss_rate6',
+#  'collision_rate1', 'collision_rate6', 'actor_collision_rate1', 'actor_collision_rate6']
+```
+
+The inputs, the required components and the matching are the ones above. What changes:
+
+- **A scene is a frame.** Its agents are the true positives whose classes agree and whose ground
+  truth has a valid future step -- the same objects the marginal metric scores.
+- **Joint modes share one rank.** The confidence of joint mode `m` is the mean `mode_confidence` of
+  the scene's agents that offer it (a joint model usually writes the same value on every agent), and
+  the `top_k` most confident are kept for every agent alike. An agent with no real data in a kept
+  joint mode is scored as standing still in it.
+- **Trajectories** are compared in time, interpolated and masked exactly as described above.
+
+For each `k`, a joint mode is scored by the **mean over the scene's agents**:
+
+| Metric                    | Definition                                                                                               |
+| :------------------------ | :------------------------------------------------------------------------------------------------------- |
+| `min_ade{k}`              | per scene, the least mean ADE over the kept joint modes; then the mean over scenes                       |
+| `min_fde{k}`              | per scene, the least mean FDE over the kept joint modes, picked independently; then the mean over scenes |
+| `miss_rate{k}`            | fraction of scenes in which some agent's FDE on the minFDE joint mode is ≥ `miss_tolerance`              |
+| `actor_miss_rate{k}`      | fraction of agents, over every scene, whose FDE on their scene's minFDE joint mode is ≥ `miss_tolerance` |
+| `collision_rate{k}`       | fraction of scenes in which two agents of the minFDE joint mode come closer than `collision_threshold`   |
+| `actor_collision_rate{k}` | fraction of agents, over every scene, that come that close to another agent of the minFDE joint mode     |
+
+Scenes weigh the same whatever their number of agents. With one agent per scene, `min_ade{k}` and
+`min_fde{k}` equal the marginal ones with `best_of_k=True`, and nothing can collide.
+
+**Collisions** test whether a joint mode is a world that can happen at all, so they compare the
+predictions with each other and never with the ground truth, which only chooses the joint mode.
+Two agents collide when their predicted **centres** are closer than `collision_threshold` (1.0 m,
+strictly) at the same time. Every pair is compared at each time any agent of the scene predicts --
+the other agent is interpolated there -- after the present and within both agents' horizons: unlike
+the displacement errors, a prediction is not held past its last valid step, since parking an agent
+there would invent collisions. An agent with no real data in the joint mode takes part in no
+collision. Box extents and headings are ignored.
+
+The per-world quantities match `compute_world_ade`, `compute_world_fde`, `compute_world_misses` and
+`compute_world_collisions` of the Argoverse 2 API for scenes sampled on one time grid. How one world
+is chosen per scene -- each of minADE and minFDE on its own, the miss and collision rates on the
+minFDE world -- is this package's definition; see [Metric divergences](metric-divergences.md).
+
+**Class rows.** The joint mode is always chosen on the whole scene, never per class. A class's row
+reads that choice for the class's own agents: per scene their mean, then the mean over the scenes
+they appear in; a scene misses -- or collides -- for the class when one of its agents of the class
+does, a collision being with an agent of any class. A class
+with no scored agent reports `NaN`; `support` counts its ground truth, as everywhere else.
+
 ## Complete example
 
 ```python
@@ -185,7 +255,7 @@ from t4perceval import (
 )
 from t4perceval.system import (
     CenterDistanceMatchingSystem,
-    PathDisplacementSystem,
+    MarginalPredictionSystem,
     Pipeline,
     SystemContext,
 )
@@ -233,7 +303,7 @@ store.log(
 matcher = CenterDistanceMatchingSystem.between(
     "/estimation/objects", "/ground_truth/objects", threshold=1.0
 )
-displacement = PathDisplacementSystem.on(
+displacement = MarginalPredictionSystem.on(
     matcher.target,
     "/estimation/objects",
     "/ground_truth/objects",

@@ -12,7 +12,7 @@ design decision.
 
 ### 1. Prediction metrics ignore validity masks and time offsets (resolved)
 
-**Resolved.** `PathDisplacementSystem` now requires `TIME_OFFSET` on both sides and honours
+**Resolved.** `MarginalPredictionSystem` now requires `TIME_OFFSET` on both sides and honours
 `MODE_VALID` / `TIMESTEP_VALID`: each valid ground-truth step is scored against the prediction
 interpolated at the same time offset (the current position anchors offset 0, and a prediction that
 ends early is held at its last valid point); invalid modes never enter the top-k or the best-of-k choice;
@@ -125,6 +125,19 @@ ground-truth class. `perception_eval` looks the threshold up by the **estimation
 since the annotation's own label says nothing about the object's size. The task therefore runs at
 one threshold here. `perception_fp_validation_lsim.py` configures the same value for every label,
 so its numbers are unaffected; a per-label `matching_threshold_list` is not reproducible.
+
+### Joint prediction: choosing the world, and the thresholds
+
+`JointPredictionSystem` matches the Argoverse 2 API's per-world quantities
+(`compute_world_ade`, `compute_world_fde`, `compute_world_misses`, `compute_world_collisions`), but
+the API does not say how the challenge picks one world per scenario, and that rule could not be
+confirmed from a written definition. Here minADE and minFDE each pick their own world, and the miss
+and collision rates are read on the minFDE world. The Waymo interaction challenge instead counts a
+scene as a hit when _any_ of its top-k joint modes keeps every agent within tolerance.
+
+A miss is a final displacement `>= miss_tolerance`, as in `MarginalPredictionSystem`; the Argoverse 2
+API uses a strict `>`. The two differ only at exactly the tolerance. Collisions use a strict `<`, as
+the API does.
 
 ### Prediction miss rate
 

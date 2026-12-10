@@ -63,7 +63,7 @@ from t4perceval.system import (
     ConfusionMatrixSystem,
     FilterByDistanceSystem,
     FilterByMapSystem,
-    PathDisplacementSystem,
+    MarginalPredictionSystem,
     Pipeline,
     SystemContext,
     TransformEntitySystem,
@@ -426,7 +426,7 @@ def evaluate(
     # answers for which ground truth, then each pair's futures are compared. One system
     # scores every k from one pass over the trajectories; `best_of_k` makes it minADE_k /
     # minFDE_k, written as `min_ade{k}` / `min_fde{k}`.
-    prediction = PathDisplacementSystem.on(
+    prediction = MarginalPredictionSystem.on(
         f"/matching/center_distance/{thresholds.index(PREDICTION_THRESHOLD)}",
         f"{ESTIMATION}/kept",
         f"{GROUND_TRUTH}/kept",
@@ -577,7 +577,7 @@ def _prediction_rows(source: Store | Recording) -> list[tuple[int, float, float,
         values = source.range(path, timeline=FRAME, time_range=SCENE).materialize(MetricValues)
         return values.aggregate
 
-    root = "/metrics/path_displacement"
+    root = "/metrics/prediction/marginal"
     return [
         (
             k,

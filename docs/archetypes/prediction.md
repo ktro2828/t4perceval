@@ -70,11 +70,11 @@ prediction.has(*Trajectories3D.required_descriptors())  # True
 
 Everything [`Trackings3D`](tracking.md#what-it-unlocks) unlocks, plus:
 
-| Component present                             | Enables                  |
-| :-------------------------------------------- | :----------------------- |
-| `waypoints`, `mode_confidence`, `time_offset` | `PathDisplacementSystem` |
+| Component present                             | Enables                    |
+| :-------------------------------------------- | :------------------------- |
+| `waypoints`, `mode_confidence`, `time_offset` | `MarginalPredictionSystem` |
 
-`PathDisplacementSystem` compares trajectories in time, so it needs `time_offset` on both sides, and
+`MarginalPredictionSystem` compares trajectories in time, so it needs `time_offset` on both sides, and
 it honours `mode_valid` / `timestep_valid` when they are present. See
 [Prediction evaluation](../evaluation/prediction.md#how-the-metric-reads-them).
 

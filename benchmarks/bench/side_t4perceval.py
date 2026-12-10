@@ -197,12 +197,12 @@ def tracking_call(scene: Scene) -> Callable[[], Any]:
 
 
 def prediction_call(scene: Scene) -> Callable[[], Any]:
-    from t4perceval.system import CenterDistanceMatchingSystem, PathDisplacementSystem
+    from t4perceval.system import CenterDistanceMatchingSystem, MarginalPredictionSystem
 
     systems = [
         CenterDistanceMatchingSystem.between(EST, GT, threshold=MATCHING_THRESHOLD),
         # Every k from one interpolation pass, as perception_eval takes its top_ks list.
-        PathDisplacementSystem.on(MATCHING, EST, GT, top_k=TOP_KS, miss_tolerance=MISS_TOLERANCE),
+        MarginalPredictionSystem.on(MATCHING, EST, GT, top_k=TOP_KS, miss_tolerance=MISS_TOLERANCE),
     ]
     return _pipeline_call(scene, "prediction", systems)
 
@@ -301,7 +301,7 @@ def prediction_metrics(store: Any, class_names: Sequence[str]) -> dict[str, floa
     out: dict[str, float | None] = {}
     for k in TOP_KS:
         for metric in ("ade", "fde", "miss_rate"):
-            values = _values(store, f"/metrics/path_displacement/{metric}{k}")
+            values = _values(store, f"/metrics/prediction/marginal/{metric}{k}")
             per_class = [values.of_class(c) for c in range(len(class_names))]
             for name, value in zip(class_names, per_class):
                 out[f"prediction/{metric}/k{k}/{name}"] = _clean(value)

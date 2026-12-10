@@ -100,7 +100,7 @@ waypoints.num_timesteps  # 12
 
 Descriptors: `WAYPOINTS`, `MODE_CONFIDENCE`, `MODE_VALID`, `TIMESTEP_VALID`, `TIME_OFFSET`.
 
-`PathDisplacementSystem` requires `TIME_OFFSET` on both sides and honours `MODE_VALID` /
+`MarginalPredictionSystem` requires `TIME_OFFSET` on both sides and honours `MODE_VALID` /
 `TIMESTEP_VALID` when present. See
 [Prediction](../evaluation/prediction.md#how-the-metric-reads-them).
 

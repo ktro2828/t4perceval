@@ -155,7 +155,7 @@ class MetricSystem(EntitySystem):
     #: Components the ground-truth entity must carry.
     REQUIRES_GROUND_TRUTH: ClassVar[tuple[ComponentDescriptor, ...]] = ()
 
-    #: Default last segment of the target path, ``/metrics/<METRIC_NAME>``.
+    #: Default target path is ``/metrics/<METRIC_NAME>``; may contain ``/``.
     METRIC_NAME: ClassVar[str] = "metric"
 
     def __attrs_post_init__(self) -> None:
