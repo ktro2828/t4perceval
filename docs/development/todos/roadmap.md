@@ -623,7 +623,8 @@ distinct message schemas, unlike the T4 3D archetypes.
 - [x] `MeanAveragePrecisionSystem` (mAP / APH) — `AveragePrecisionSystem` /
       `AveragePrecisionHeadingSystem` / `MeanAveragePrecisionSystem`
 - [x] `ClearSystem` (MOTA / MOTP / IDSwitch)
-- [x] `PathDisplacementSystem` (ADE / FDE / MissRate)
+- [x] `MarginalPredictionSystem` (ADE / FDE / MissRate)
+- [x] `JointPredictionSystem` (joint minADE / minFDE / scene and actor miss and collision rates)
 - [x] `ClassificationSystem` (accuracy / precision / recall / F1)
 - [x] `ConfusionMatrixSystem` (the between-class confusion matrix)
 - [x] Decide the `/metrics/*` chunk schema — a scalar metric is fixed at the four `MetricValues`

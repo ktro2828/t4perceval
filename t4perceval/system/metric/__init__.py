@@ -23,7 +23,7 @@ from t4perceval.system.metric.fp_validation import (
     fp_validation_by_instance,
 )
 from t4perceval.system.metric.heading_flip_rate import HeadingFlipRateSystem
-from t4perceval.system.metric.prediction import PathDisplacementSystem
+from t4perceval.system.metric.prediction import JointPredictionSystem, MarginalPredictionSystem
 from t4perceval.system.metric.segmentation import (
     SegmentationConfusionMatrixSystem,
     SegmentationIoUSystem,
@@ -41,10 +41,11 @@ __all__ = (
     "FpValidationSystem",
     "HeadingFlipRateSystem",
     "InstanceVerdicts",
+    "JointPredictionSystem",
+    "MarginalPredictionSystem",
     "MeanAveragePrecisionSystem",
     "MetricRow",
     "MetricSystem",
-    "PathDisplacementSystem",
     "SegmentationConfusionMatrixSystem",
     "SegmentationIoUSystem",
     "SegmentationMetricSystem",

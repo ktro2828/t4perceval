@@ -17,7 +17,7 @@ from t4perceval import (
 from t4perceval.component import ALL_CLASSES
 from t4perceval.system import (
     CenterDistanceMatchingSystem,
-    PathDisplacementSystem,
+    MarginalPredictionSystem,
     Pipeline,
     SystemContext,
 )
@@ -101,7 +101,7 @@ def displacement(
     )
 
     match = CenterDistanceMatchingSystem.between(EST, GT, threshold=1.0)
-    metric = PathDisplacementSystem.on(match.target, EST, GT, **params)
+    metric = MarginalPredictionSystem.on(match.target, EST, GT, **params)
     Pipeline([match, metric]).run(
         SystemContext(store, FRAME, labels=labels), TimeRange.everything()
     )
@@ -127,23 +127,23 @@ TWO_MODE_CONFIDENCES = [0.3, 0.7]
 
 class TestTargets:
     def test_by_default_scores_the_top_1_3_and_6_modes(self) -> None:
-        metric = PathDisplacementSystem.on("/m", EST, GT)
+        metric = MarginalPredictionSystem.on("/m", EST, GT)
 
         assert metric.top_k == (1, 3, 6)
         assert [str(target) for target in metric.targets] == [
-            "/metrics/path_displacement/ade1",
-            "/metrics/path_displacement/ade3",
-            "/metrics/path_displacement/ade6",
-            "/metrics/path_displacement/fde1",
-            "/metrics/path_displacement/fde3",
-            "/metrics/path_displacement/fde6",
-            "/metrics/path_displacement/miss_rate1",
-            "/metrics/path_displacement/miss_rate3",
-            "/metrics/path_displacement/miss_rate6",
+            "/metrics/prediction/marginal/ade1",
+            "/metrics/prediction/marginal/ade3",
+            "/metrics/prediction/marginal/ade6",
+            "/metrics/prediction/marginal/fde1",
+            "/metrics/prediction/marginal/fde3",
+            "/metrics/prediction/marginal/fde6",
+            "/metrics/prediction/marginal/miss_rate1",
+            "/metrics/prediction/marginal/miss_rate3",
+            "/metrics/prediction/marginal/miss_rate6",
         ]
 
     def test_writes_one_entity_per_metric_and_k(self) -> None:
-        metric = PathDisplacementSystem.on("/m", EST, GT, top_k=(1, 3))
+        metric = MarginalPredictionSystem.on("/m", EST, GT, top_k=(1, 3))
 
         assert [target.name for target in metric.targets] == [
             "ade1",
@@ -156,7 +156,7 @@ class TestTargets:
 
     def test_best_of_k_names_its_minima_apart(self) -> None:
         """minADE_k / minFDE_k are other numbers than the mean; the miss rate keeps its name."""
-        metric = PathDisplacementSystem.on("/m", EST, GT, top_k=(1, 3), best_of_k=True)
+        metric = MarginalPredictionSystem.on("/m", EST, GT, top_k=(1, 3), best_of_k=True)
 
         assert [target.name for target in metric.targets] == [
             "min_ade1",
@@ -222,7 +222,7 @@ class TestBestOfK:
 
     def test_the_old_kernel_parameter_is_gone(self) -> None:
         with pytest.raises(TypeError, match="kernel"):
-            PathDisplacementSystem.on("/m", EST, GT, kernel="min")
+            MarginalPredictionSystem.on("/m", EST, GT, kernel="min")
 
 
 class TestTopK:
@@ -248,21 +248,21 @@ class TestTopK:
 
     def test_rejects_a_non_positive_top_k(self) -> None:
         with pytest.raises(ValueError, match="at least 1"):
-            PathDisplacementSystem.on("/m", EST, GT, top_k=0)
+            MarginalPredictionSystem.on("/m", EST, GT, top_k=0)
         with pytest.raises(ValueError, match="at least 1"):
-            PathDisplacementSystem.on("/m", EST, GT, top_k=(3, 0))
+            MarginalPredictionSystem.on("/m", EST, GT, top_k=(3, 0))
 
     def test_a_single_value_becomes_a_tuple(self) -> None:
-        assert PathDisplacementSystem.on("/m", EST, GT, top_k=2).top_k == (2,)
+        assert MarginalPredictionSystem.on("/m", EST, GT, top_k=2).top_k == (2,)
 
     def test_rejects_an_empty_top_k(self) -> None:
         with pytest.raises(ValueError, match="at least one value"):
-            PathDisplacementSystem.on("/m", EST, GT, top_k=())
+            MarginalPredictionSystem.on("/m", EST, GT, top_k=())
 
     def test_rejects_a_repeated_top_k(self) -> None:
         """Both would write the same entities."""
         with pytest.raises(ValueError, match="distinct"):
-            PathDisplacementSystem.on("/m", EST, GT, top_k=(3, 3))
+            MarginalPredictionSystem.on("/m", EST, GT, top_k=(3, 3))
 
     def test_several_values_are_scored_in_one_pass(self, labels: LabelRegistry) -> None:
         metrics = displacement(
@@ -349,11 +349,11 @@ class TestTopK:
         )
 
         match = CenterDistanceMatchingSystem.between(EST, GT, threshold=1.0)
-        shared = PathDisplacementSystem.on(
+        shared = MarginalPredictionSystem.on(
             match.target, EST, GT, top_k=(1, 2, 3), best_of_k=best_of_k
         )
         alone = [
-            PathDisplacementSystem.on(
+            MarginalPredictionSystem.on(
                 match.target, EST, GT, top_k=k, best_of_k=best_of_k, target=f"/alone/{k}"
             )
             for k in (1, 2, 3)
@@ -452,7 +452,7 @@ class TestValues:
 
     def test_rejects_a_non_positive_tolerance(self) -> None:
         with pytest.raises(ValueError, match="must be positive"):
-            PathDisplacementSystem.on("/m", EST, GT, miss_tolerance=0.0)
+            MarginalPredictionSystem.on("/m", EST, GT, miss_tolerance=0.0)
 
 
 class TestValidity:
@@ -659,7 +659,7 @@ class TestTimeAlignment:
             frame_id="base_link",
         )
         match = CenterDistanceMatchingSystem.between(EST, GT, threshold=1.0)
-        metric = PathDisplacementSystem.on(match.target, EST, GT)
+        metric = MarginalPredictionSystem.on(match.target, EST, GT)
         Pipeline([match, metric]).run(
             SystemContext(store, FRAME, labels=labels),
             TimeRange.everything(),
@@ -685,7 +685,7 @@ class TestTimeAlignment:
             store.log(path, objects, at=TimePoint.at(frame=0), frame_id="base_link")
 
         match = CenterDistanceMatchingSystem.between(EST, GT, threshold=1.0)
-        metric = PathDisplacementSystem.on(match.target, EST, GT)
+        metric = MarginalPredictionSystem.on(match.target, EST, GT)
         with pytest.raises(ValueError, match="missing required component.*time_offset"):
             Pipeline([match, metric]).run(
                 SystemContext(store, FRAME, labels=labels),
@@ -720,7 +720,7 @@ class TestEdges:
             frame_id="base_link",
         )
         match = CenterDistanceMatchingSystem.between(EST, GT, threshold=1.0, class_agnostic=True)
-        metric = PathDisplacementSystem.on(match.target, EST, GT)
+        metric = MarginalPredictionSystem.on(match.target, EST, GT)
         Pipeline([match, metric]).run(
             SystemContext(store, FRAME, labels=labels),
             TimeRange.everything(),
@@ -734,7 +734,7 @@ class TestEdges:
         assert np.isnan(ade.of_class(labels.class_id("car")))
 
     def test_an_empty_store_yields_undefined_rows(self, labels: LabelRegistry) -> None:
-        metric = PathDisplacementSystem.on("/matching/center_distance", EST, GT)
+        metric = MarginalPredictionSystem.on("/matching/center_distance", EST, GT)
         store = Store()
         Pipeline([metric]).run(SystemContext(store, FRAME, labels=labels), TimeRange.everything())
 
@@ -784,7 +784,7 @@ class TestAllClasses:
         store.log(GT, objects(0.0, [0.0] * 3), at=TimePoint.at(frame=0), frame_id="base_link")
         store.log(EST, objects(0.05, offsets), at=TimePoint.at(frame=0), frame_id="base_link")
         match = CenterDistanceMatchingSystem.between(EST, GT, threshold=1.0)
-        metric = PathDisplacementSystem.on(match.target, EST, GT, top_k=1)
+        metric = MarginalPredictionSystem.on(match.target, EST, GT, top_k=1)
         Pipeline([match, metric]).run(
             SystemContext(store, FRAME, labels=labels), TimeRange.everything()
         )

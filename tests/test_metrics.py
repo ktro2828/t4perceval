@@ -9,9 +9,9 @@ import pytest
 
 from t4perceval import (
     FRAME,
-    MetricValues,
     Chunk,
     LabelRegistry,
+    MetricValues,
     Store,
     TimeColumn,
     TimePoint,
@@ -32,8 +32,9 @@ from t4perceval.system import (
     CornerErrorSystem,
     FpValidationSystem,
     HeadingFlipRateSystem,
+    JointPredictionSystem,
+    MarginalPredictionSystem,
     MetricSystem,
-    PathDisplacementSystem,
     Pipeline,
     SystemContext,
 )
@@ -51,7 +52,8 @@ ALL_METRICS: tuple[type[MetricSystem], ...] = (
     AveragePrecisionSystem,
     AveragePrecisionHeadingSystem,
     ClearSystem,
-    PathDisplacementSystem,
+    MarginalPredictionSystem,
+    JointPredictionSystem,
     ClassificationSystem,
     CornerErrorSystem,
     FpValidationSystem,

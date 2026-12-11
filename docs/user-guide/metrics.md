@@ -16,20 +16,21 @@ ap.target  # /metrics/ap
 
 ## The metric family
 
-| System                              | Writes                                                             | Needs from the objects                                    |
-| :---------------------------------- | :----------------------------------------------------------------- | :-------------------------------------------------------- |
-| `AveragePrecisionSystem`            | `/metrics/ap`                                                      | `class_id`, `confidence`                                  |
-| `AveragePrecisionHeadingSystem`     | `/metrics/aph`                                                     | `class_id`, `confidence`, `quaternion`                    |
-| `MeanAveragePrecisionSystem`        | one entity, averaging several                                      | -- (reads metric entities)                                |
-| `ClearSystem`                       | `/metrics/clear/mota`, `/motp`, `/id_switch`                       | `class_id`, `instance_id`                                 |
-| `PathDisplacementSystem`            | `/metrics/path_displacement/ade{k}`, `/fde{k}`, `/miss_rate{k}`    | `class_id`, `waypoints`, `mode_confidence`, `time_offset` |
-| `CornerErrorSystem`                 | `/metrics/corner_error/mean`, `/max`, `/p95`                       | `class_id`, `position`, `quaternion`, `size`              |
-| `HeadingFlipRateSystem`             | `/metrics/heading_flip_rate`                                       | `class_id`, `quaternion`                                  |
-| `FpValidationSystem`                | `/metrics/fp_validation`                                           | `class_id`                                                |
-| `ClassificationSystem`              | `/metrics/classification/accuracy`, `/precision`, `/recall`, `/f1` | `class_id`                                                |
-| `ConfusionMatrixSystem`             | `/metrics/confusion_matrix`                                        | `class_id`                                                |
-| `SegmentationIoUSystem`             | `/metrics/segmentation/iou`, `/accuracy`, `/pixel_accuracy`        | `class_id` (no matching stage)                            |
-| `SegmentationConfusionMatrixSystem` | `/metrics/segmentation/confusion_matrix`                           | `class_id` (no matching stage)                            |
+| System                              | Writes                                                                                                                                          | Needs from the objects                                    |
+| :---------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------- |
+| `AveragePrecisionSystem`            | `/metrics/ap`                                                                                                                                   | `class_id`, `confidence`                                  |
+| `AveragePrecisionHeadingSystem`     | `/metrics/aph`                                                                                                                                  | `class_id`, `confidence`, `quaternion`                    |
+| `MeanAveragePrecisionSystem`        | one entity, averaging several                                                                                                                   | -- (reads metric entities)                                |
+| `ClearSystem`                       | `/metrics/clear/mota`, `/motp`, `/id_switch`                                                                                                    | `class_id`, `instance_id`                                 |
+| `MarginalPredictionSystem`          | `/metrics/prediction/marginal/ade{k}`, `/fde{k}`, `/miss_rate{k}`                                                                               | `class_id`, `waypoints`, `mode_confidence`, `time_offset` |
+| `JointPredictionSystem`             | `/metrics/prediction/joint/min_ade{k}`, `/min_fde{k}`, `/miss_rate{k}`, `/actor_miss_rate{k}`, `/collision_rate{k}`, `/actor_collision_rate{k}` | `class_id`, `waypoints`, `mode_confidence`, `time_offset` |
+| `CornerErrorSystem`                 | `/metrics/corner_error/mean`, `/max`, `/p95`                                                                                                    | `class_id`, `position`, `quaternion`, `size`              |
+| `HeadingFlipRateSystem`             | `/metrics/heading_flip_rate`                                                                                                                    | `class_id`, `quaternion`                                  |
+| `FpValidationSystem`                | `/metrics/fp_validation`                                                                                                                        | `class_id`                                                |
+| `ClassificationSystem`              | `/metrics/classification/accuracy`, `/precision`, `/recall`, `/f1`                                                                              | `class_id`                                                |
+| `ConfusionMatrixSystem`             | `/metrics/confusion_matrix`                                                                                                                     | `class_id`                                                |
+| `SegmentationIoUSystem`             | `/metrics/segmentation/iou`, `/accuracy`, `/pixel_accuracy`                                                                                     | `class_id` (no matching stage)                            |
+| `SegmentationConfusionMatrixSystem` | `/metrics/segmentation/confusion_matrix`                                                                                                        | `class_id` (no matching stage)                            |
 
 A metric that produces several results from one shared computation -- MOTA, MOTP and ID switches all
 come out of the same identity tracking -- writes **one entity per result** and lists them all in
@@ -150,10 +151,10 @@ plain detections.
 ## Prediction: ADE, FDE, miss rate
 
 ```python
-from t4perceval.system import PathDisplacementSystem
+from t4perceval.system import MarginalPredictionSystem
 
-PathDisplacementSystem.on(matcher.target, EST, GT, top_k=(1, 3), miss_tolerance=2.0)
-# writes ade1, ade3, fde1, fde3, miss_rate1, miss_rate3 under /metrics/path_displacement
+MarginalPredictionSystem.on(matcher.target, EST, GT, top_k=(1, 3), miss_tolerance=2.0)
+# writes ade1, ade3, fde1, fde3, miss_rate1, miss_rate3 under /metrics/prediction/marginal
 ```
 
 | Parameter        |     Default | Meaning                                                                 |
@@ -165,6 +166,24 @@ PathDisplacementSystem.on(matcher.target, EST, GT, top_k=(1, 3), miss_tolerance=
 Every value of `top_k` gets its own `ade{k}`, `fde{k}` and `miss_rate{k}`, all computed from one pass
 over the trajectories, so pass several values to one system rather than building one system per k.
 With `best_of_k=True` the first two are named `min_ade{k}` and `min_fde{k}`.
+
+### Joint prediction
+
+`JointPredictionSystem` scores a joint predictor: each frame is a scene, and mode `m` of every
+agent in it is one possible world, right only if it is right for all of them together.
+
+```python
+from t4perceval.system import JointPredictionSystem
+
+JointPredictionSystem.on(matcher.target, EST, GT, top_k=(1, 6), miss_tolerance=2.0)
+# writes min_ade{k}, min_fde{k}, miss_rate{k}, actor_miss_rate{k},
+# collision_rate{k} and actor_collision_rate{k} under /metrics/prediction/joint
+```
+
+`miss_rate{k}` and `collision_rate{k}` count scenes, `actor_miss_rate{k}` and
+`actor_collision_rate{k}` agents; a collision is two predicted centres closer than
+`collision_threshold` (1.0 m) at the same time. See
+[Prediction](../evaluation/prediction.md#joint-prediction) for the definitions.
 
 ## Classification and the confusion matrix
 
